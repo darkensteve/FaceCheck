@@ -1,0 +1,312 @@
+{% extends 'index.html' %}
+{% block content %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/3.0.3/socket.io.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var socket = io.connect('http://' + document.domain + ':' + location.port);
+
+        socket.on('update_table', function (data) {
+            // Update the table dynamically
+            var tableBody = document.getElementById('present-students-table-body');
+
+            // Insert new row at the top of the table
+            var newRow = tableBody.insertRow(0);
+
+            // Insert cells into the new row
+            var cell1 = newRow.insertCell(0);
+            var cell2 = newRow.insertCell(1);
+            var cell3 = newRow.insertCell(2);
+            var cell4 = newRow.insertCell(3);
+            var cell5 = newRow.insertCell(4);
+            var cell6 = newRow.insertCell(5);
+
+            // Set Tailwind CSS classes for styling
+            cell1.className = "py-2 px-4 border-b text-left";  // Adjust as needed
+            cell2.className = "py-2 px-4 border-b text-left";  // Adjust as needed
+            cell3.className = "py-2 px-4 border-b text-left";  // Adjust as needed
+            cell4.className = "py-2 px-4 border-b text-left";  // Adjust as needed
+            cell5.className = "py-2 px-4 border-b text-left";  // Adjust as needed
+            cell6.className = "py-2 px-4 border-b text-left";  // Adjust as needed
+
+            // Set cell values
+            cell1.innerHTML = data.idno;
+            cell2.innerHTML = data.lastname;
+            cell3.innerHTML = data.firstname;
+            cell4.innerHTML = data.course;
+            cell5.innerHTML = data.level;
+            cell6.innerHTML = data.time;
+        });
+    });
+</script>
+
+<form id="saveForm" action="{{ url_for('save') }}" method="post" class="hidden">
+    <input type="hidden" id="filenameInput" name="filename" value="">
+</form>
+
+<div class="grid gap-4 m-5 md:grid-cols-3">
+	<div class="bg-white p-8 rounded-md shadow-md">
+		<div class="flex justify-between items-center mb-4">
+			<h2 class="text-2xl font-bold">Live Camera Attendance</h2>
+			<div class="flex gap-2">
+				<button id="startCameraBtn" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+					Start Camera
+				</button>
+				<button id="stopCameraBtn" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded hidden">
+					Stop Camera
+				</button>
+			</div>
+		</div>
+		<!-- Webcam Preview -->
+		<div id="camera" class="mb-4 mx-auto">
+			<img id="videoFeedImg" src="" alt="" 
+				 onerror="handleVideoError()" onload="handleVideoLoad()" 
+				 style="max-width: 100%; height: auto; border: 2px solid #ccc;">
+			<div id="cameraStatus" class="text-center text-sm text-gray-600 mt-2">
+				Click "Start Camera" to begin
+			</div>
+		</div>
+<script>
+// Release camera on server and stop stream when navigating away or switching tabs
+function releaseCameraAndStopStream() {
+	var img = document.getElementById('videoFeedImg');
+	if (img) {
+		img.src = '';
+	}
+	// Notify server to release camera
+	fetch('/release_camera', {method: 'POST', keepalive: true})
+		.then(response => response.json())
+		.then(data => console.log('Camera release response:', data))
+		.catch(error => console.error('Error releasing camera:', error));
+}
+
+// Enhanced camera release functionality
+function stopVideoStream() {
+	var img = document.getElementById('videoFeedImg');
+	if (img && img.src) {
+		img.src = '';
+		console.log('Video stream stopped');
+	}
+	
+	// Hide the stop camera button and show start button
+	document.getElementById('stopCameraBtn').classList.add('hidden');
+	document.getElementById('startCameraBtn').classList.remove('hidden');
+	
+	// Update status
+	document.getElementById('cameraStatus').textContent = 'Camera stopped';
+	document.getElementById('cameraStatus').className = 'text-center text-sm text-gray-600 mt-2';
+	
+	releaseCameraAndStopStream();
+}
+
+// Add event listeners for various scenarios
+window.addEventListener('beforeunload', function(e) {
+	stopVideoStream();
+});
+
+window.addEventListener('unload', function(e) {
+	stopVideoStream();
+});
+
+document.addEventListener('visibilitychange', function () {
+	if (document.hidden) {
+		console.log('Page hidden, releasing camera');
+		stopVideoStream();
+	} else {
+		console.log('Page visible, camera may be needed');
+	}
+});
+
+// Handle page focus/blur events
+window.addEventListener('blur', function() {
+	console.log('Window lost focus, releasing camera');
+	stopVideoStream();
+});
+
+// Handle browser back/forward navigation
+window.addEventListener('popstate', function() {
+	console.log('Navigation detected, releasing camera');
+	stopVideoStream();
+});
+
+// Handle tab close (for some browsers)
+window.addEventListener('pagehide', function() {
+	console.log('Page hiding, releasing camera');
+	stopVideoStream();
+});
+
+// Manual camera start button
+document.getElementById('startCameraBtn').addEventListener('click', function() {
+	console.log('Manual camera start requested');
+	
+	// Update status
+	document.getElementById('cameraStatus').textContent = 'Starting camera...';
+	document.getElementById('cameraStatus').className = 'text-center text-sm text-blue-600 mt-2';
+	
+	// Hide start button and show stop button
+	document.getElementById('startCameraBtn').classList.add('hidden');
+	document.getElementById('stopCameraBtn').classList.remove('hidden');
+	
+	// Start the video feed
+	var img = document.getElementById('videoFeedImg');
+	img.src = "{{ url_for('video_feed') }}";
+	
+	// Show confirmation
+	Swal.fire({
+		title: 'Starting Camera',
+		text: 'Camera is being initialized...',
+		icon: 'info',
+		timer: 1500,
+		showConfirmButton: false
+	});
+});
+
+// Manual camera stop button
+document.getElementById('stopCameraBtn').addEventListener('click', function() {
+	console.log('Manual camera stop requested');
+	stopVideoStream();
+	
+	// Hide the stop camera button after stopping
+	document.getElementById('stopCameraBtn').classList.add('hidden');
+	
+	// Show start button again
+	document.getElementById('startCameraBtn').classList.remove('hidden');
+	
+	// Update camera status
+	document.getElementById('cameraStatus').textContent = 'Camera stopped';
+	document.getElementById('cameraStatus').className = 'text-center text-sm text-gray-600 mt-2';
+	
+	// Show confirmation
+	Swal.fire({
+		title: 'Camera Stopped',
+		text: 'Camera has been released successfully',
+		icon: 'success',
+		timer: 2000,
+		showConfirmButton: false
+	});
+});
+
+// Video loading and error handling
+function handleVideoLoad() {
+	console.log('Video feed loaded successfully');
+	document.getElementById('cameraStatus').textContent = 'Camera is active';
+	document.getElementById('cameraStatus').className = 'text-center text-sm text-green-600 mt-2';
+	
+	// Show the stop camera button and hide start button when camera is active
+	document.getElementById('stopCameraBtn').classList.remove('hidden');
+	document.getElementById('startCameraBtn').classList.add('hidden');
+}
+
+function handleVideoError() {
+	console.log('Video feed failed to load');
+	document.getElementById('cameraStatus').textContent = 'Camera not available';
+	document.getElementById('cameraStatus').className = 'text-center text-sm text-gray-600 mt-2';
+	
+	// Hide the stop camera button and show start button when camera fails
+	document.getElementById('stopCameraBtn').classList.add('hidden');
+	document.getElementById('startCameraBtn').classList.remove('hidden');
+}
+
+// Initialize page on load
+window.addEventListener('load', function() {
+	console.log('Page loaded');
+	// Show start button by default
+	document.getElementById('startCameraBtn').classList.remove('hidden');
+	document.getElementById('stopCameraBtn').classList.add('hidden');
+});
+</script>
+	</div>
+	
+	<div class="bg-white p-8 rounded-md shadow-md md:col-span-2 min-h-[610px] max-h-[610px] overflow-y-auto">
+		<div class="flex justify-between items-center mb-4">
+			<h2 class="text-2xl font-bold">Present Students</h2>
+			<div class="space-x-4">
+				<!-- Save Button -->
+				<button id="saveButton" class="border border-green-500 bg-green-500 text-white hover:bg-green-700 font-semibold px-3 rounded">Save</button>
+				<!-- Delete Button -->
+				<button id="resetLink" class="bg-transparent hover:bg-red-500 text-red-700 font-semibold hover:text-white px-1.5 border border-red-500 hover:border-transparent rounded">Reset</button>
+			</div>
+		</div>
+        <!-- Table for Present Students -->
+        <table id="present-students-table" class="w-full border-collapse border border-gray-300">
+            <thead>
+                <tr>
+                    <th class="py-2 px-4 border-b text-left">IDNO</th>
+                    <th class="py-2 px-4 border-b text-left">LASTNAME</th>
+                    <th class="py-2 px-4 border-b text-left">FIRSTNAME</th>
+                    <th class="py-2 px-4 border-b text-left">COURSE</th>
+                    <th class="py-2 px-4 border-b text-left">LEVEL</th>
+                    <th class="py-2 px-4 border-b text-left">TIME</th>
+                </tr>
+            </thead>
+            <tbody id="present-students-table-body">
+                <!-- This will be dynamically updated by JavaScript -->
+				{% for student in present_students | reverse %}
+                <tr>
+                    <td class="py-2 px-4 border-b">{{ student.idno | upper }}</td>
+                    <td class="py-2 px-4 border-b">{{ student.lastname  | title }}</td>
+                    <td class="py-2 px-4 border-b">{{ student.firstname  | title }}</td>
+                    <td class="py-2 px-4 border-b">{{ student.course  | upper }}</td>
+                    <td class="py-2 px-4 border-b">{{ student.level  | upper }}</td>
+                    <td class="py-2 px-4 border-b">{{ student.time  | upper }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <h2 id="no-present-students-message" class="text-lg font-thin mb-4"></h2>
+    </div>
+</div>
+				<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+				<script>
+				document.getElementById('resetLink').addEventListener('click', function(event) {
+				  console.log('Reset button clicked!');
+				  // Display SweetAlert confirmation
+				  Swal.fire({
+					title: 'Reset Confirmation',
+					text: 'Are you sure you want to reset?',
+					icon: 'warning',
+					showCancelButton: true,
+					confirmButtonColor: '#d33',
+					cancelButtonColor: '#3085d6',
+					confirmButtonText: 'Yes, reset!',
+					cancelButtonText: 'No, cancel'
+				  }).then((result) => {
+					// If the user clicks "Yes, reset!"
+					if (result.isConfirmed) {
+					  // Redirect to the reset route
+					  window.location.href = "{{ url_for('reset') }}";
+					}
+				  });
+				});
+				
+				// Event listener for Save button
+				document.getElementById('saveButton').addEventListener('click', function(event) {
+					event.preventDefault(); // Prevent the default behavior of the button
+
+					// Display SweetAlert input prompt
+					Swal.fire({
+						title: 'Enter Filename',
+						input: 'text',
+						inputPlaceholder: 'Enter filename',
+						showCancelButton: true,
+						confirmButtonText: 'Save',
+						cancelButtonText: 'Cancel',
+						preConfirm: (filename) => {
+							// Validate if the user entered a filename
+							if (!filename) {
+								Swal.showValidationMessage('Filename cannot be empty');
+							}
+							return filename;
+						}
+					}).then((result) => {
+						// If the user clicked "Save"
+						if (result.isConfirmed) {
+							// Set the filename to the form input
+							document.getElementById('filenameInput').value = result.value;
+
+							// Submit the form
+							document.getElementById('saveForm').submit();
+						}
+					});
+				});
+				</script>
+{% endblock %}

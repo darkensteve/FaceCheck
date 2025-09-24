@@ -1,0 +1,29 @@
+{% extends 'index.html' %}
+{% block content %}
+<!-- HOME CODE -->
+<div class="flex flex-col items-center my-12 md:my-32">
+  <h1 class="text-3xl md:text-5xl font-bold mb-4 md:mb-10">Meet Our Team Members</h1>
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-x-80">
+    <!-- Member 3 -->
+    <div class="flex flex-col items-center my-5">
+      <img src="static/members/cinco.png" alt="John Benedict Cinco" class="w-[150px] h-[150px] border rounded-full mb-4">
+      <h2 class="text-lg font-semibold">John Benedict Cinco</h2>
+      <p class="text-gray-500">Database Architect</p>
+    </div>
+
+    <!-- Member 1 -->
+    <div class="flex flex-col items-center py-5">
+	  <img src="static/members/alba.png" alt="Angela Monique Alba" class="w-[150px] h-[150px] border rounded-full mb-4">
+      <h2 class="text-lg font-semibold">Angela Monique Alba</h2>
+      <p class="text-gray-500">Front End Developer</p>
+    </div>
+
+    <!-- Member 2 -->
+    <div class="flex flex-col items-center my-5">
+      <img src="static/members/crocs.png" alt="Rey Aaron Buaya" class="w-[150px] h-[150px] border rounded-full mb-4">
+      <h2 class="text-lg font-semibold">Rey Aaron Buaya</h2>
+      <p class="text-gray-500">Back End Developer</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

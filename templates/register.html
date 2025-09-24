@@ -1,0 +1,166 @@
+{% extends 'index.html' %}
+{% block content %}
+<div class="grid gap-4 m-5 md:grid-cols-3">
+	<div class="bg-white p-8 rounded-md shadow-md">
+		<h2 class="text-2xl font-bold mb-4">User Registration</h2>
+
+        <!-- Webcam Preview -->
+        <div id="camera" class="mb-4 mx-auto"></div>
+        <!-- Preview Image -->
+        <div id="preview" class=""></div>
+        
+        <!-- Email and Password Fields -->
+        <div>
+
+		<div class="mb-4 flex">
+			<label for="lastname" class="block text-gray-600 font-medium w-1/2">Last Name:</label>
+			<label for="firstname" class="block text-gray-600 font-medium w-1/2">First Name:</label>
+		</div>
+		<div class="mb-4 flex">
+			<input type="text" id="lastname" name="lastname" class="w-1/2 mt-1 p-2 border rounded mr-2">
+			<input type="text" id="firstname" name="firstname" class="w-1/2 mt-1 p-2 border rounded">
+		</div>
+
+		<div class="mb-4 flex">
+			<label for="idno" class="block text-gray-600 font-medium w-2/5">IDNO:</label>
+			<label for="course" class="block text-gray-600 font-medium w-2/5">Course:</label>
+			<label for="level" class="block text-gray-600 font-medium w-1/5	">Level:</label>
+		</div>
+		<div class="mb-4 flex">
+			<input type="text" id="idno" name="idno" class="w-2/5 mt-1 p-2 border rounded mr-2">
+			<input type="text" id="course" name="course" class="w-2/5 mt-1 p-2 border rounded mr-2">
+			<input type="text" id="level" name="level" class="w-1/5 mt-1 p-2 border rounded">
+		</div>
+            
+            <!-- Save and Retake Buttons -->
+            <div class="flex justify-between items-center">
+                <button id="captureBtn" class="bg-blue-500 text-white py-2 px-4 rounded" onclick="capture()">Capture</button>
+                <button id="saveBtn" class="bg-blue-500 text-white py-2 px-4 rounded" onclick="save()" style="display: none;">Save</button>
+                <button id="retakeBtn" class="bg-gray-500 text-white py-2 px-4 rounded" onclick="retake()" style="display: none;">Retake</button>
+            </div>
+        </div>
+	</div>
+	<div class="bg-white p-8 rounded-md shadow-md md:col-span-2 min-h-[610px] max-h-[610px] overflow-y-auto">
+		<h2 class="text-2xl font-bold mb-4">Registered Users List</h2>
+		<!-- Table for Registered Users -->
+		{% if students|length > 0 %}
+			<table class="w-full border-collapse border border-gray-300">
+				<thead>
+					<tr>
+						<th class="py-2 px-4 border-b text-left">IDNO</th>
+						<th class="py-2 px-4 border-b text-left">LASTNAME</th>
+						<th class="py-2 px-4 border-b text-left">FIRSTNAME</th>
+						<th class="py-2 px-4 border-b text-left">COURSE</th>
+						<th class="py-2 px-4 border-b text-left">LEVEL</th>
+					</tr>
+				</thead>
+				<tbody>
+					<!-- Example User Row (Replace with actual data from your backend) -->
+					{% for student in students | reverse %}
+						<tr>
+							<td class="py-2 px-4 border-b">{{ student.idno | upper }}</td>
+							<td class="py-2 px-4 border-b">{{ student.lastname  | title }}</td>
+							<td class="py-2 px-4 border-b">{{ student.firstname  | title }}</td>
+							<td class="py-2 px-4 border-b">{{ student.course  | upper }}</td>
+							<td class="py-2 px-4 border-b">{{ student.level  | upper }}</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		{% else %}
+			<h2 class="text-lg font-thin mb-4">No registered student yet!</h2>
+		{% endif %}
+	</div>
+</div>
+
+  <!-- Include Tailwind and Webcam.js Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/webcamjs/1.0.26/webcam.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    // Initialize Webcam.js
+    Webcam.set({
+		width: 320,
+		height: 240,
+		image_type: 'jpeg',
+		jpeg_quality: 90,
+	});
+
+    Webcam.attach('#camera');
+	
+    function capture() {
+	  Webcam.snap(function (data_uri) {
+		document.getElementById('camera').innerHTML = `<img id='imageprev' src="${data_uri}">`;
+		toggleButtons(true);
+	  });
+	}
+
+	function save() {
+	  var base64image = document.getElementById('imageprev').src;
+	  var idno = document.getElementById('idno').value;
+	  var lastname = document.getElementById('lastname').value;
+	  var firstname = document.getElementById('firstname').value;
+	  var course = document.getElementById('course').value;
+	  var level = document.getElementById('level').value;
+
+	  if (!idno || !lastname || !firstname || !course || !level) {
+		Swal.fire({
+		  icon: "warning",
+		  title: "Oops...",
+		  text: "Please fill up all fields!",
+		});
+		return;
+	  }
+
+	  Webcam.upload(base64image, `saveimage?idno=${idno}&lastname=${lastname}&firstname=${firstname}&course=${course}&level=${level}`, function (code, text) {
+		// Log the response code and text
+		console.log('Response Code:', code);
+		console.log('Response Text:', text);
+
+		// Check if the saveimage operation was successful
+		if (code === 200) {
+		  Swal.fire({
+			icon: "success",
+			title: "Thanks...",
+			text: "Registered successfully!",
+		  });
+
+		  // Delay the redirection for 2 seconds (adjust as needed)
+		  setTimeout(function () {
+			window.location.href = "/register";
+		  }, 2000);
+		} else {
+		  Swal.fire({
+			icon: "error",
+			title: "Oops...",
+			text: "IDNO already exists!",
+		  });
+		}
+	  });
+
+	  clearPreview();
+	}
+
+	function clearPreview() {
+	  document.getElementById('camera').innerHTML = '';
+	  toggleButtons(false);
+	  document.getElementById('idno').value = "";
+	  document.getElementById('lastname').value = "";
+	  document.getElementById('firstname').value = "";
+	  document.getElementById('course').value = "";
+	  document.getElementById('level').value = "";
+	  Webcam.attach('#camera');
+	}
+	
+	function retake() {
+	  document.getElementById('camera').innerHTML = '';
+	  toggleButtons(false);
+	  Webcam.attach('#camera');
+	}
+
+	function toggleButtons(showCapture) {
+	  document.getElementById('captureBtn').style.display = showCapture ? "none" : "block";
+	  document.getElementById('retakeBtn').style.display = showCapture ? "block" : "none";
+	  document.getElementById('saveBtn').style.display = showCapture ? "block" : "none";
+	}
+  </script>
+{% endblock %}
